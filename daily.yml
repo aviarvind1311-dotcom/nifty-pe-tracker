@@ -1,0 +1,41 @@
+name: Daily Nifty P/E
+
+on:
+  schedule:
+    # GitHub cron is in UTC. 12:45 UTC = 18:15 IST (after market close).
+    - cron: "45 12 * * 1-5"     # Mon–Fri
+  workflow_dispatch:            # lets you run it manually from the Actions tab
+
+# allow the workflow to push the updated CSV back to the repo
+permissions:
+  contents: write
+
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repo
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        run: pip install requests
+
+      - name: Fetch P/E and update CSV
+        run: python fetch_pe.py
+
+      - name: Commit updated CSV
+        run: |
+          git config user.name  "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          if git diff --quiet nifty_pe.csv; then
+            echo "No change to commit."
+          else
+            git add nifty_pe.csv
+            git commit -m "Update Nifty P/E for $(date -u +%Y-%m-%d)"
+            git push
+          fi
